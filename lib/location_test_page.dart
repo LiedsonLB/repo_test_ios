@@ -8,16 +8,15 @@ class LocationTestPage extends StatefulWidget {
 
 class _LocationTestPageState extends State<LocationTestPage> {
   String _locationText = "Aguardando...";
+  Location location = Location();
 
   @override
   void initState() {
     super.initState();
-    _getLocation();
+    _initLocation();
   }
 
-  Future<void> _getLocation() async {
-    Location location = Location();
-
+  Future<void> _initLocation() async {
     bool serviceEnabled = await location.serviceEnabled();
     if (!serviceEnabled) {
       serviceEnabled = await location.requestService();
@@ -28,24 +27,39 @@ class _LocationTestPageState extends State<LocationTestPage> {
     }
 
     PermissionStatus permissionGranted = await location.hasPermission();
-    if (permissionGranted == PermissionStatus.denied) {
+    if (permissionGranted == PermissionStatus.denied ||
+        permissionGranted == PermissionStatus.deniedForever) {
       permissionGranted = await location.requestPermission();
-      if (permissionGranted != PermissionStatus.granted) {
+      if (permissionGranted != PermissionStatus.granted &&
+          permissionGranted != PermissionStatus.grantedLimited) {
         setState(() => _locationText = "Permissão negada");
         return;
       }
     }
 
-    final locData = await location.getLocation();
-    setState(() => _locationText =
-        "Lat: ${locData.latitude}, Lon: ${locData.longitude}");
+    // ✅ Ativa o modo de background
+    await location.enableBackgroundMode(enable: true);
+
+    // ✅ Atualiza continuamente a posição
+    location.onLocationChanged.listen((locData) {
+      setState(() {
+        _locationText =
+            "Lat: ${locData.latitude?.toStringAsFixed(5)}, Lon: ${locData.longitude?.toStringAsFixed(5)}";
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Location Package")),
-      body: Center(child: Text(_locationText)),
+      appBar: AppBar(title: const Text("Location Package - Background")),
+      body: Center(
+        child: Text(
+          _locationText,
+          style: const TextStyle(fontSize: 18),
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
   }
 }

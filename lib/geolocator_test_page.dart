@@ -13,27 +13,50 @@ class _GeolocatorTestPageState extends State<GeolocatorTestPage> {
   @override
   void initState() {
     super.initState();
-    _getLocation();
+    _startLocationTracking();
   }
 
-  Future<void> _getLocation() async {
-    var status = await Permission.location.request();
+  Future<void> _startLocationTracking() async {
+    // ✅ Solicita permissão Always
+    var status = await Permission.locationAlways.request();
+
     if (status.isDenied || status.isPermanentlyDenied) {
       setState(() => _locationText = "Permissão negada");
       return;
     }
 
-    Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high);
-    setState(() => _locationText =
-        "Lat: ${position.latitude}, Lon: ${position.longitude}");
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      await Geolocator.openLocationSettings();
+      setState(() => _locationText = "Serviço de localização desativado");
+      return;
+    }
+
+    // ✅ Configura stream para rastrear continuamente
+    Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10, // Atualiza a cada 10 metros
+      ),
+    ).listen((Position position) {
+      setState(() {
+        _locationText =
+            "Lat: ${position.latitude.toStringAsFixed(5)}, Lon: ${position.longitude.toStringAsFixed(5)}";
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Geolocator + Permission Handler")),
-      body: Center(child: Text(_locationText)),
+      appBar: AppBar(title: const Text("Geolocator + Background")),
+      body: Center(
+        child: Text(
+          _locationText,
+          style: const TextStyle(fontSize: 18),
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
   }
 }
